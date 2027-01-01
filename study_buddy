@@ -1,20 +1,3 @@
-"""
-AI Study Buddy - Quiz Generator from Notes
---------------------------------------------
-Reads your notes (a .txt file) and uses Claude API to generate
-a quiz, then asks you the questions interactively.
-
-Setup:
-    pip install anthropic
-
-    Get an API key from https://console.anthropic.com
-    Set it as an environment variable:
-        Windows (cmd):  set ANTHROPIC_API_KEY=your-key-here
-        Mac/Linux:      export ANTHROPIC_API_KEY=your-key-here
-
-Usage:
-    python study_buddy.py notes.txt
-"""
 
 import sys
 import os
