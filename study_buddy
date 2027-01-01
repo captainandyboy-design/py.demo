@@ -1,0 +1,113 @@
+"""
+AI Study Buddy - Quiz Generator from Notes
+--------------------------------------------
+Reads your notes (a .txt file) and uses Claude API to generate
+a quiz, then asks you the questions interactively.
+
+Setup:
+    pip install anthropic
+
+    Get an API key from https://console.anthropic.com
+    Set it as an environment variable:
+        Windows (cmd):  set ANTHROPIC_API_KEY=your-key-here
+        Mac/Linux:      export ANTHROPIC_API_KEY=your-key-here
+
+Usage:
+    python study_buddy.py notes.txt
+"""
+
+import sys
+import os
+import json
+import random
+import anthropic
+
+client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from environment
+
+
+def read_notes(filepath):
+    with open(filepath, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def generate_quiz(notes_text, num_questions=5):
+    """Ask Claude to turn notes into a JSON quiz."""
+    prompt = f"""Based on the following study notes, create {num_questions} multiple-choice
+quiz questions. Respond ONLY with valid JSON, no other text, in this exact format:
+
+[
+  {{
+    "question": "...",
+    "options": {{"a": "...", "b": "...", "c": "...", "d": "..."}},
+    "answer": "a",
+    "explanation": "..."
+  }}
+]
+
+Notes:
+{notes_text}
+"""
+
+    response = client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=2000,
+        messages=[{"role": "user", "content": prompt}],
+    )
+
+    raw_text = response.content[0].text.strip()
+    # remove markdown code fences if Claude adds them
+    raw_text = raw_text.replace("```json", "").replace("```", "").strip()
+
+    try:
+        return json.loads(raw_text)
+    except json.JSONDecodeError:
+        print("Couldn't parse quiz. Raw response was:")
+        print(raw_text)
+        sys.exit(1)
+
+
+def run_quiz(questions):
+    score = 0
+    random.shuffle(questions)
+
+    print(f"\nQuiz time! {len(questions)} questions.\n")
+
+    for i, q in enumerate(questions, 1):
+        print(f"Q{i}: {q['question']}")
+        for key, option in q["options"].items():
+            print(f"  {key}) {option}")
+
+        user_answer = input("Your answer: ").strip().lower()
+
+        if user_answer == q["answer"]:
+            print("Correct!\n")
+            score += 1
+        else:
+            correct_text = q["options"][q["answer"]]
+            print(f"Wrong. Correct answer: {q['answer']}) {correct_text}")
+            print(f"Explanation: {q['explanation']}\n")
+
+    print(f"Final score: {score}/{len(questions)}")
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python study_buddy.py <notes_file.txt>")
+        sys.exit(1)
+
+    filepath = sys.argv[1]
+    if not os.path.exists(filepath):
+        print(f"File not found: {filepath}")
+        sys.exit(1)
+
+    print("Reading notes...")
+    notes = read_notes(filepath)
+
+    print("Generating quiz with Claude...")
+    questions = generate_quiz(notes, num_questions=5)
+
+    run_quiz(questions)
+
+
+if __name__ == "__main__":
+    main()
